@@ -1,0 +1,35 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Zig 0.13.0
+        run: |
+          pip install ziglang==0.13.0
+          echo "ZIG=$(python -c 'import ziglang,os;print(os.path.join(os.path.dirname(ziglang.__file__),"zig"))')" >> "$GITHUB_ENV"
+      - name: Build and vibe-check
+        run: sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vibe
+          path: build/*
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/* --title "$GITHUB_REF_NAME" --notes "Drop the .wasm onto the Playground (play.thefirmwarehub.com) or the .zip onto the VIBE FM plugin window."
