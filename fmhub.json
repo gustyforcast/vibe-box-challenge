@@ -1,0 +1,8 @@
+{
+  "what": "A bass and drums groovebox that grooves the moment it loads. Four synthesised drums, a six-model bass with a bass FX chain, 16-step patterns, and a patch rack: cables from LFOs, random, the kick or CV in reshape the groove, and six patch scenes swap them live.",
+  "author": "gustyforcast",
+  "kinds": ["groove"],
+  "image": "docs/card.png",
+  "color": "#4AB8FF",
+  "sounds": "none – all synthesised"
+}

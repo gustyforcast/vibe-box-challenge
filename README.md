@@ -16,11 +16,11 @@ clean low blend, cabinet voicing). Its notes also go out as CV/gate and, if swit
 | Control | What it does |
 | --- | --- |
 | K1 - K6 | pages: SOUND (start page), ENV, RACK, MIX, FX, SEQ |
-| A | track (RACK: cable slot, SEQ: step) |
-| B | bass model, or drum kit on a drum track (RACK: scene, SEQ: step value) |
+| A | track (SEQ: step) |
+| B | the sound: bass model, or drum kit on a drum track (SEQ: step value) |
 | DATA | pattern 1-8, switched at the next bar |
-| Encoders 1-4 | the four values on the page (SHIFT: fine) |
-| F1 - F6 | tracks, scenes (RACK), mutes and MIDI (MIX), CLEAR / RANDOM / COPY / PASTE (SEQ) |
+| Encoders 1-4 | the four values on the page (SHIFT: fine); on RACK: source, destination, amount, cable |
+| F1 - F6 | tracks, scenes (RACK), mutes and MIDI (MIX), CLEAR / RANDOM / COPY / PASTE / ROTATE (SEQ) |
 | PLAY / STOP | start and stop (follows the DAW, a MIDI clock or Link when one runs) |
 | Keys / MIDI | play the bass live |
 | Pads 1-4 | kick, snare, hat, clap; on SEQ the pads are the 16 steps |

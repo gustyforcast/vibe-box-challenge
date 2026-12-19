@@ -738,12 +738,16 @@ static int slot_param(int i)
 {
   switch (page) {
   case PG_SOUND: return SOUND_SLOTS[track][i];
-  case PG_ENV: { static const int S[4] = { P_B_ENVAMT, P_B_ATTACK, P_B_RESO, P_B_GLIDE }; return S[i]; }
+  case PG_ENV: {
+    static const int S[4] = { P_B_ENVAMT, P_B_ATTACK, P_B_RESO, P_B_GLIDE };
+    if (track == T_MOD) return i == 0 ? P_RND_RATE : -1;      // the MOD track's ENV page: the random source
+    return S[i];
+  }
   case PG_FX:  { static const int S[4] = { P_B_DRIVE, P_B_BLEND, P_B_CAB, P_B_COMP }; return S[i]; }
   case PG_MIX:
     if (i == 0) return track < T_MOD ? P_MIX1_LEVEL + track : -1;
     return i == 1 ? P_TEMPO : i == 2 ? P_SWING : P_VOLUME;
-  case PG_RACK: return i == 3 ? P_RND_RATE : -1;
+  case PG_RACK: return -1;
   default: return -1;
   }
 }
@@ -818,6 +822,16 @@ static void seq_fkey(int f)
     }
   } else if (f == 2) { clip = *p; clip_full = 1; }   // COPY the pattern
   else if (f == 3 && clip_full) { *p = clip; }       // PASTE
+  else if (f == 4 || f == 5) {                       // ROTATE this track's steps one to the left or right
+    int dir = f == 4 ? 1 : STEPS - 1;
+    pattern q = *p;
+    for (int i = 0; i < STEPS; i++) {
+      int j = (i + dir) % STEPS;
+      if (track < T_BASS) p->drum[track][i] = q.drum[track][j];
+      else if (track == T_BASS) { p->bon[i] = q.bon[j]; p->bnote[i] = q.bnote[j]; p->bacc[i] = q.bacc[j]; p->bslide[i] = q.bslide[j]; }
+      else p->mod[i] = q.mod[j];
+    }
+  }
 }
 
 static void rack_turn(int enc, float detents)
@@ -917,11 +931,8 @@ void vibe_on_event(const vibe_event *e)
     }
     if (page == PG_RACK) {
       int d = v > 0 ? 1 : v < 0 ? -1 : 0;
-      if (e->id == VE_A) { slot = ((slot + d) % CABLES + CABLES) % CABLES; return; }
-      if (e->id == VE_B) { cur_scene = ((cur_scene + d) % SCENES + SCENES) % SCENES; return; }
+      if (e->id == VE_4) { slot = ((slot + d) % CABLES + CABLES) % CABLES; return; }
       if (e->id <= VE_3) { rack_turn(e->id, v); return; }
-      if (e->id == VE_4) { param_turn(P_RND_RATE, v, 3); return; }
-      return;
     }
     if (e->id == VE_A) { enc_acc[4] += v; int st = (int)enc_acc[4]; if (st) { enc_acc[4] -= (float)st; set_track(track + st); } return; }
     if (e->id == VE_B) {
@@ -1064,7 +1075,8 @@ static int step_val(const pattern *p, int t, int s)
 }
 
 static const char *const HELP[] = {
-  "K1 - K6", "pages: SOUND ENV RACK MIX FX SEQ", "A", "track (RACK: cable, SEQ: step)", "B", "bass model / drum kit (RACK: scene, SEQ: value)",
+  "K1 - K6", "pages: SOUND ENV RACK MIX FX SEQ", "A", "track (SEQ: step)", "B", "sound: bass model / drum kit (SEQ: step value)",
+  "RACK", "enc 1-3 source, dest, amount; enc 4 cable; F1-F6 scenes",
   "DATA", "pattern 1 - 8 (switches at the bar)", "ENC 1 - 4", "the four values on the page", "F1 - F6", "tracks / scenes / mutes / seq tools",
   "PLAY / STOP", "start, stop", "KEYS / MIDI", "play the bass live", "PADS 1 - 4", "kick, snare, hat, clap (SEQ: the 16 steps)",
   "SHIFT + ENC", "fine steps (SEQ: octave)", "RETURN", "back to SOUND", "HOME", "this overview",
@@ -1083,13 +1095,16 @@ void vibe_on_draw(uint16_t *fb)
   uint32_t tc = TRACK_COL[track];
 
   // header
-  vg_text("TANGLE", 12, 10, VG_BIG, ACCENT, VG_LEFT);
-  vg_text(PAGE_NAMES[page], 110, 15, VG_MED, TXT, VG_LEFT);
-  if (page != PG_RACK) vg_text(TRACK_NAMES[track], 170, 15, VG_MED, tc, VG_LEFT);
-  else { strcpy(b, "SCENE "); strcpy(b + 6, SCENE_NAMES[cur_scene]); vg_text(b, 170, 15, VG_MED, 0xC77DFF, VG_LEFT); }
+  {                                              // the sound's name, big: the model, the kit, or the scene
+    const char *snd = track == T_BASS ? MODELS[(int)(PV(P_B_MODEL) + 0.5f)] : track == T_MOD ? SCENE_NAMES[cur_scene] : KIT_NAMES[kit];
+    if (page == PG_RACK) snd = SCENE_NAMES[cur_scene];
+    int x = 12 + vg_text(page == PG_RACK ? "SCENE" : TRACK_NAMES[track], 12, 13, VG_MED, page == PG_RACK ? 0xC77DFF : tc, VG_LEFT) + 8;
+    vg_text(snd, x, 8, VG_BIG, TXT, VG_LEFT);
+    vg_text(PAGE_NAMES[page], 260, 15, VG_SMALL, DIM, VG_LEFT);
+  }
   strcpy(b, "P"); vg_itoa(ap + 1, t); strcpy(b + 1, t);
   if (next_pat != ap) { strcpy(b + strlen(b), " > P"); vg_itoa(next_pat + 1, t); strcpy(b + strlen(b), t); }
-  vg_text(b, 330, 15, VG_MED, TXT, VG_LEFT);
+  vg_text(b, 318, 15, VG_MED, TXT, VG_LEFT);
   const vibe_transport_info *tp = vibe_transport();
   vg_itoa((int)((tp->has && tp->bpm > 0) ? tp->bpm + 0.5f : PV(P_TEMPO) + 0.5f), b);
   vg_text(b, 440, 15, VG_MED, DIM, VG_RIGHT);
@@ -1179,7 +1194,7 @@ void vibe_on_draw(uint16_t *fb)
     value_col(1, "DEST", DST_NAMES[c->dst], -1.0f, 0, ACCENT);
     vg_itoa(c->amt, b); strcpy(b + strlen(b), "%");
     value_col(2, "AMOUNT", b, ((float)c->amt + 100.0f) / 200.0f, 1, 0xC77DFF);
-    fmt_param(P_RND_RATE, b); value_col(3, "RND RATE", b, PV(P_RND_RATE), 0, 0xC77DFF);
+    vg_itoa(slot + 1, b); value_col(3, "CABLE", b, (float)slot / (CABLES - 1), 0, 0xC77DFF);
   } else if (page == PG_SEQ) {
     const char *l1 = track == T_BASS ? "NOTE" : track == T_MOD ? "VALUE" : "HIT";
     if (track == T_BASS) { if (ep->bon[sel_step]) note_name(ep->bnote[sel_step], b); else strcpy(b, "OFF"); }
@@ -1217,7 +1232,7 @@ void vibe_on_draw(uint16_t *fb)
     int lit[6]; for (int i = 0; i < 5; i++) lit[i] = PV(P_MIX1_MUTE + i) > 0.5f; lit[5] = PV(P_MIDI_OUT) > 0.5f;
     soft_keys(MN, lit, 0xFF7A7A); set_labels(MN);
   } else if (page == PG_SEQ) {
-    static const char *const QN_[6] = { "CLEAR", "RANDOM", "COPY", "PASTE", "", "" };
+    static const char *const QN_[6] = { "CLEAR", "RANDOM", "COPY", "PASTE", "ROT <", "ROT >" };
     soft_keys(QN_, 0, ACCENT); set_labels(QN_);
   } else {
     int lit[6] = { 0 }; lit[track] = 1;
